@@ -37,6 +37,16 @@ mcpdoctor inspect --format sarif --out mcpdoctor.sarif --strict -- node ./server
 
 `--strict` exits with status 1 when warnings or errors are found, making the report a lightweight contract check for an MCP catalog.
 
+Save JSON reports and gate contract drift between releases:
+
+```bash
+mcpdoctor inspect --format json --out baseline.json -- node ./server-v1.mjs
+mcpdoctor inspect --format json --out current.json -- node ./server-v2.mjs
+mcpdoctor diff baseline.json current.json --format markdown --out drift.md --strict
+```
+
+The diff detects removed/added tools, input and output schema changes, description or annotation changes, capability changes, protocol-era migration, and health-score movement. `--strict` fails only on breaking drift; use `--fail-on any` to freeze the full contract.
+
 Pin an era when testing migration behavior:
 
 ```bash

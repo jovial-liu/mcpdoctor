@@ -6,8 +6,9 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { analyzeTools, healthScore } from '../src/analyze.mjs';
+import { compareReports } from '../src/diff.mjs';
 import { inspectServer, MODERN_PROTOCOL } from '../src/protocol.mjs';
-import { renderHtml, renderMarkdown, renderSarif } from '../src/render.mjs';
+import { renderDiffHtml, renderDiffMarkdown, renderHtml, renderMarkdown, renderSarif } from '../src/render.mjs';
 
 const run = promisify(execFile);
 
@@ -113,4 +114,29 @@ test('CLI writes SARIF and strict mode reports legacy findings', async () => {
   const report = JSON.parse(await readFile(output, 'utf8'));
   assert.equal(report.version, '2.1.0');
   assert.ok(report.runs[0].results.length > 0);
+});
+
+test('compares tool, schema, capability, protocol, and health drift', () => {
+  const before = { serverName: 'fixture', serverVersion: '1', era: 'legacy', protocolVersion: '2025-11-25', health: { score: 96 }, capabilities: { tools: {}, resources: {} }, tools: [{ name: 'read_file', description: 'Read', inputSchema: { type: 'object' } }, { name: 'old_tool', inputSchema: { type: 'object' } }] };
+  const after = { serverName: 'fixture', serverVersion: '2', era: 'modern', protocolVersion: '2026-07-28', health: { score: 80 }, capabilities: { tools: {}, prompts: {} }, tools: [{ name: 'read_file', description: 'Read safely', inputSchema: { type: 'object', required: ['path'] } }, { name: 'new_tool', inputSchema: { type: 'object' } }] };
+  const diff = compareReports(before, after); const codes = diff.changes.map((item) => item.code);
+  assert.ok(codes.includes('tool-removed'));
+  assert.ok(codes.includes('tool-added'));
+  assert.ok(codes.includes('input-schema-changed'));
+  assert.ok(codes.includes('capability-removed'));
+  assert.ok(codes.includes('protocol-changed'));
+  assert.equal(diff.summary.breaking, true);
+  assert.equal(diff.summary.healthDelta, -16);
+  assert.match(renderDiffMarkdown(diff), /Breaking: yes/);
+  assert.match(renderDiffHtml(diff), /BREAKING DRIFT/);
+});
+
+test('CLI diff writes JSON and fails on breaking drift', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mcpdoctor-diff-')); const beforeFile = path.join(root, 'before.json'); const afterFile = path.join(root, 'after.json'); const output = path.join(root, 'nested', 'diff.json');
+  await writeFile(beforeFile, JSON.stringify({ tools: [{ name: 'removed', inputSchema: { type: 'object' } }], capabilities: { tools: {} }, health: { score: 100 } }));
+  await writeFile(afterFile, JSON.stringify({ tools: [], capabilities: {}, health: { score: 90 } }));
+  await assert.rejects(run(process.execPath, [path.resolve('bin/mcpdoctor.mjs'), 'diff', beforeFile, afterFile, '--format', 'json', '--out', output, '--strict']));
+  const diff = JSON.parse(await readFile(output, 'utf8'));
+  assert.equal(diff.summary.breaking, true);
+  assert.equal(diff.changes[0].code, 'tool-removed');
 });
