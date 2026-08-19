@@ -1,13 +1,13 @@
 {
   "name": "mcpdoctor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Smoke-test MCP stdio servers and produce a portable safety report.",
   "type": "module",
   "bin": { "mcpdoctor": "./bin/mcpdoctor.mjs" },
   "exports": { ".": "./src/index.mjs" },
   "scripts": {
     "test": "node --test",
-    "lint": "node --check bin/mcpdoctor.mjs && node --check src/index.mjs && node --check src/protocol.mjs && node --check src/analyze.mjs && node --check src/render.mjs"
+    "lint": "node --check bin/mcpdoctor.mjs && node --check src/index.mjs && node --check src/protocol.mjs && node --check src/analyze.mjs && node --check src/redact.mjs && node --check src/render.mjs"
   },
   "engines": { "node": ">=18" },
   "keywords": ["mcp", "model-context-protocol", "security", "developer-tools", "cli", "json-rpc", "ai-agents"],
