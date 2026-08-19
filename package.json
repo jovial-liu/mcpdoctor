@@ -1,0 +1,17 @@
+{
+  "name": "mcpdoctor",
+  "version": "0.1.0",
+  "description": "Smoke-test MCP stdio servers and produce a portable safety report.",
+  "type": "module",
+  "bin": { "mcpdoctor": "./bin/mcpdoctor.mjs" },
+  "exports": { ".": "./src/index.mjs" },
+  "scripts": {
+    "test": "node --test",
+    "lint": "node --check bin/mcpdoctor.mjs && node --check src/index.mjs && node --check src/protocol.mjs && node --check src/analyze.mjs && node --check src/render.mjs"
+  },
+  "engines": { "node": ">=18" },
+  "keywords": ["mcp", "model-context-protocol", "security", "developer-tools", "cli", "json-rpc", "ai-agents"],
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/jovial-liu/mcpdoctor" },
+  "files": ["bin", "src", "test", "LICENSE", "README.md", "CHANGELOG.md", "CODE_OF_CONDUCT.md"]
+}

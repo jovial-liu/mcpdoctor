@@ -1,0 +1,12 @@
+name: Feature request
+description: Suggest a focused protocol or report check.
+title: "feat: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: Workflow
+      description: What should be easier to inspect or enforce before an agent uses a server?
+    validations:
+      required: true

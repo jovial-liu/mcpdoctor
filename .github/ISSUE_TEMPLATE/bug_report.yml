@@ -1,0 +1,19 @@
+name: Bug report
+description: Report a reproducible MCP inspection problem.
+title: "bug: "
+labels: [bug]
+body:
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction
+      description: Include the launch command and expected vs actual report. Remove secrets.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: 0.1.0
+    validations:
+      required: true
