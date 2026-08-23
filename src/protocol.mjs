@@ -67,18 +67,38 @@ function modernMeta() {
 }
 
 async function listPages(session, method, key, requestMeta, maxPages) {
-  const items = []; let cursor; let pages = 0;
+  const items = []; const findings = []; let cursor; let pages = 0;
   do {
     const params = {};
     if (cursor) params.cursor = cursor;
     if (requestMeta) params._meta = requestMeta;
     const response = await session.request(method, params); pages += 1;
-    if (response.error) return { items, pages, error: response.error, timedOut: Boolean(response.timedOut) };
+    if (response.error) return { items, pages, findings, error: response.error, timedOut: Boolean(response.timedOut) };
+    if (requestMeta) {
+      findings.push(...validateModernResult(method, response.result));
+      if (response.result?.resultType && response.result.resultType !== 'complete') {
+        return { items, pages, findings, error: { code: -32603, message: `${method} returned unsupported resultType=${response.result.resultType}.` } };
+      }
+    }
     const page = response.result?.[key];
-    if (!Array.isArray(page)) return { items, pages, error: { code: -32603, message: `${method} returned no ${key} array.` } };
+    if (!Array.isArray(page)) return { items, pages, findings, error: { code: -32603, message: `${method} returned no ${key} array.` } };
     items.push(...page); cursor = response.result?.nextCursor;
   } while (cursor && pages < maxPages);
-  return { items, pages, truncated: Boolean(cursor) };
+  return { items, pages, truncated: Boolean(cursor), findings };
+}
+
+function validateModernResult(method, result) {
+  const findings = [];
+  if (!result || typeof result !== 'object') return [{ severity: 'error', code: 'invalid-modern-result', tool: '', method, message: `${method} returned no result object.` }];
+  if (!Object.prototype.hasOwnProperty.call(result, 'resultType')) findings.push({ severity: 'warning', code: 'missing-result-type', tool: '', method, message: `${method} omitted required 2026-07-28 resultType metadata.` });
+  else if (!['complete', 'input_required'].includes(result.resultType)) findings.push({ severity: 'error', code: 'invalid-result-type', tool: '', method, message: `${method} returned unknown resultType=${String(result.resultType)}.` });
+  const missingCache = [];
+  if (!Object.prototype.hasOwnProperty.call(result, 'ttlMs')) missingCache.push('ttlMs');
+  if (!Object.prototype.hasOwnProperty.call(result, 'cacheScope')) missingCache.push('cacheScope');
+  if (missingCache.length) findings.push({ severity: 'warning', code: 'missing-cache-metadata', tool: '', method, message: `${method} omitted required cache metadata: ${missingCache.join(', ')}.` });
+  if (result.ttlMs !== undefined && (!Number.isInteger(result.ttlMs) || result.ttlMs < 0)) findings.push({ severity: 'error', code: 'invalid-cache-ttl', tool: '', method, message: `${method} returned invalid ttlMs; expected a non-negative integer.` });
+  if (result.cacheScope !== undefined && !['public', 'private'].includes(result.cacheScope)) findings.push({ severity: 'error', code: 'invalid-cache-scope', tool: '', method, message: `${method} returned invalid cacheScope=${String(result.cacheScope)}.` });
+  return findings;
 }
 
 async function gatherCapabilities(session, capabilities, requestMeta, maxPages) {
@@ -93,6 +113,7 @@ async function gatherCapabilities(session, capabilities, requestMeta, maxPages) 
     if (!Object.prototype.hasOwnProperty.call(capabilities, capability)) { requests[method] = { state: 'skipped', reason: `${capability} capability not declared` }; continue; }
     const result = await listPages(session, method, key, requestMeta, maxPages);
     data[key] = result.items;
+    findings.push(...result.findings);
     if (result.error) {
       requests[method] = { state: result.timedOut ? 'timeout' : 'error', pages: result.pages, error: result.error };
       findings.push({ severity: 'error', code: result.timedOut ? 'request-timeout' : 'request-failed', tool: '', method, message: `${method}: ${result.error.message || 'request failed'}` });
@@ -111,10 +132,11 @@ async function inspectModern(options, keepSessionOnUnsupported = false) {
   if (!supportedVersions.includes(MODERN_PROTOCOL)) { const diagnostics = session.diagnostics(); if (!keepSessionOnUnsupported) await session.shutdown(); return { supported: false, error: { code: -32022, message: `Server did not advertise ${MODERN_PROTOCOL}.`, data: { supported: supportedVersions } }, diagnostics, session: keepSessionOnUnsupported ? session : null }; }
   const capabilities = discovery.result?.capabilities || {};
   const gathered = await gatherCapabilities(session, capabilities, modernMeta(), options.maxPages);
+  const findings = [...validateModernResult('server/discover', discovery.result), ...gathered.findings];
   const responseMeta = discovery.result?._meta || discovery._meta || {};
   const serverInfo = responseMeta['io.modelcontextprotocol/serverInfo'] || discovery.result?.serverInfo || {};
   const diagnostics = session.diagnostics(); await session.shutdown();
-  return { supported: true, era: 'modern', protocolVersion: MODERN_PROTOCOL, supportedVersions, capabilities, serverInfo, instructions: discovery.result?.instructions || '', ...gathered, diagnostics };
+  return { supported: true, era: 'modern', protocolVersion: MODERN_PROTOCOL, supportedVersions, capabilities, serverInfo, instructions: discovery.result?.instructions || '', ...gathered, findings, diagnostics };
 }
 
 async function inspectLegacy(options, existingSession = null) {

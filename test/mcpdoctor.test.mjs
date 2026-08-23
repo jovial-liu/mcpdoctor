@@ -12,12 +12,13 @@ import { renderDiffHtml, renderDiffMarkdown, renderHtml, renderMarkdown, renderS
 
 const run = promisify(execFile);
 
-async function fakeServer({ era = 'modern', invalidStdout = false, hangTools = false } = {}) {
+async function fakeServer({ era = 'modern', invalidStdout = false, hangTools = false, omitModernMetadata = false } = {}) {
   const cwd = await mkdtemp(path.join(tmpdir(), 'mcpdoctor-'));
   const file = path.join(cwd, 'server.mjs');
   await writeFile(file, `import readline from 'node:readline';
 const era = ${JSON.stringify(era)};
 const hangTools = ${JSON.stringify(hangTools)};
+const omitModernMetadata = ${JSON.stringify(omitModernMetadata)};
 ${invalidStdout ? "process.stdout.write('not-json\\n');" : ''}
 const input = readline.createInterface({ input: process.stdin });
 for await (const line of input) {
@@ -37,7 +38,10 @@ for await (const line of input) {
   if (message.method === 'resources/templates/list') reply(message.id, { resourceTemplates: [] });
   if (message.method === 'prompts/list') reply(message.id, { prompts: [] });
 }
-function reply(id, result) { process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\\n'); }
+function reply(id, result) {
+  if (era === 'modern' && !omitModernMetadata) result = { resultType: 'complete', ttlMs: 60000, cacheScope: 'private', ...result };
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\\n');
+}
 function fail(id, code, message) { process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } }) + '\\n'); }
 `);
   return { cwd, file };
@@ -63,6 +67,17 @@ test('negotiates the modern era and follows pagination', async () => {
   assert.equal(report.requests['tools/list'].pages, 2);
   assert.equal(report.requests['resources/templates/list'].state, 'ok');
   assert.equal(report.health.score, 100);
+});
+
+test('reports required modern result and cache metadata omissions', async () => {
+  const fixture = await fakeServer({ omitModernMetadata: true });
+  const report = await inspectServer({ command: process.execPath, args: [fixture.file], cwd: fixture.cwd, timeoutMs: 500 });
+  const codes = report.findings.map((item) => item.code);
+  assert.ok(codes.includes('missing-result-type'));
+  assert.ok(codes.includes('missing-cache-metadata'));
+  assert.ok(report.findings.some((item) => item.method === 'server/discover'));
+  assert.ok(report.findings.some((item) => item.method === 'tools/list'));
+  assert.equal(report.health.status, 'critical');
 });
 
 test('falls back to a legacy initialize handshake on method-not-found', async () => {

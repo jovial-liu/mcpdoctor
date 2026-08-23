@@ -25,6 +25,7 @@ Open `mcpdoctor.html` to review:
 
 - whether modern discovery or legacy initialization was selected;
 - the negotiated version, request-level success/timeout state, and a 0–100 health score;
+- required modern `resultType`, `ttlMs`, and `cacheScope` response metadata;
 - the tools, resources, and prompts exposed by the server;
 - duplicate/invalid names, weak or deeply nested schemas, external `$ref` values, annotation conflicts, missing descriptions, and side-effect signals;
 - server stderr and the exact launch command, with token-shaped values redacted.
@@ -62,6 +63,8 @@ The default `--era auto` follows the official migration model:
 2. if discovery is unsupported, use the legacy `initialize` / `notifications/initialized` flow;
 3. request `tools/list`, `resources/list`, `resources/templates/list`, and `prompts/list` only when their capabilities are declared;
 4. follow opaque pagination cursors up to `--max-pages` (default 10).
+
+For modern servers, every discovery and list response is also checked for the required result discriminator and cache metadata introduced by the 2026-07-28 schema.
 
 See the official [2026-07-28 release](https://blog.modelcontextprotocol.io/posts/2026-07-28/), [legacy lifecycle](https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle), and [stdio transport rules](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports).
 

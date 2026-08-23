@@ -7,6 +7,7 @@
 - Report request errors, timeouts, invalid stdout, tool-name/schema risks, and annotation conflicts.
 - Add a 0–100 health score plus SARIF output for CI.
 - Add report snapshot diffing with breaking-drift and any-drift CI gates.
+- Validate required modern result discriminators and cache metadata.
 
 ## 0.1.0
 
