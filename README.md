@@ -48,6 +48,15 @@ mcpdoctor diff baseline.json current.json --format markdown --out drift.md --str
 
 The diff detects removed/added tools, input and output schema changes, description or annotation changes, capability changes, protocol-era migration, and health-score movement. `--strict` fails only on breaking drift; use `--fail-on any` to freeze the full contract.
 
+Turn a reviewed report into a deterministic local server for client and gateway tests:
+
+```bash
+npx --yes github:jovial-liu/mcpstub#v1 from baseline.json --out fixtures/server.json
+npx --yes github:jovial-liu/mcpstub#v1 serve fixtures/server.json
+```
+
+[`mcpstub`](https://github.com/jovial-liu/mcpstub) preserves the advertised contract and generates placeholder results; it does not capture or replay production tool output.
+
 Pin an era when testing migration behavior:
 
 ```bash

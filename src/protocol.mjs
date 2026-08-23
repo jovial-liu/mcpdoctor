@@ -4,7 +4,7 @@ import { analyzeTools, healthScore, severityCounts } from './analyze.mjs';
 
 export const MODERN_PROTOCOL = '2026-07-28';
 export const LEGACY_PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
-const CLIENT_INFO = { name: 'mcpdoctor', version: '0.2.0' };
+const CLIENT_INFO = { name: 'mcpdoctor', version: '0.2.1' };
 
 function safe(value, redact) { return redact ? redactText(value) : { text: String(value ?? ''), count: 0 }; }
 function delay(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }

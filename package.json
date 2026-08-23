@@ -1,6 +1,6 @@
 {
   "name": "mcpdoctor",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Smoke-test MCP stdio servers and produce a portable safety report.",
   "type": "module",
   "bin": { "mcpdoctor": "./bin/mcpdoctor.mjs" },

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Document the `mcpdoctor` → `mcpstub` workflow for deterministic MCP client fixtures.
+
 ## 0.2.0
 
 - Add automatic `2026-07-28` discovery with legacy initialize fallback.
